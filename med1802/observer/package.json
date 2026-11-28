@@ -1,0 +1,28 @@
+{
+  "name": "@med1802/observer",
+  "version": "1.0.0",
+  "description": "Channel/topic event observer built on EventTarget with history and middleware",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "keywords": [
+    "observer",
+    "events",
+    "channels",
+    "topics",
+    "eventtarget",
+    "middleware"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/medanmilos1831/pnpm-monorepo-med1802-packages.git",
+    "directory": "med1802/observer"
+  },
+  "homepage": "https://github.com/medanmilos1831/pnpm-monorepo-med1802-packages/tree/main/med1802/observer#readme"
+}
