@@ -14,8 +14,6 @@
         "react": "^18.3.1"
     },
     "scripts": {
-        "build:med1802-observer": "pnpm --filter @med1802/observer run build",
-        "publish:med1802-observer": "pnpm publish --filter @med1802/observer --access public",
         "build:med1802-scoped-observer": "pnpm --filter @med1802/scoped-observer run build",
         "publish:med1802-scoped-observer": "pnpm publish --filter @med1802/scoped-observer --access public",
 

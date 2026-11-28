@@ -1,7 +1,7 @@
 {
   "name": "@med1802/scoped-observer",
-  "version": "2.3.0",
-  "description": "Hierarchical scoped event observer built on EventTarget",
+  "version": "3.0.0",
+  "description": "Channel/topic event observer built on EventTarget with history and middleware",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
@@ -13,8 +13,11 @@
   "keywords": [
     "observer",
     "events",
+    "channels",
+    "topics",
     "scopes",
-    "eventtarget"
+    "eventtarget",
+    "middleware"
   ],
   "license": "MIT",
   "repository": {

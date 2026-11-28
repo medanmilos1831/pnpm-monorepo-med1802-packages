@@ -1,14 +1,24 @@
-export { createObserver, createScopedObserver } from './createObserver'
-export type { Observer } from './createObserver'
+export { createObserver } from './createObserver'
+
 export type {
-  ObserverEvent,
-  ScopeApi,
-  ScopeFn,
-  EventHandler,
-  FallbackAction,
-  FallbackHandler,
-  BeforeDispatchHandler,
+  // setup
   ObserverApi,
+  ChannelApi,
+  TopicConfig,
+  BeforeDispatchParams,
+  BeforeDispatchHandler,
+  FallbackHandler,
+  // client
+  Observer,
   DispatchParams,
   SubscribeParams,
+  MiddlewareParams,
+  SubscribeEvent,
+  Unsubscribe,
+  // middleware handlers
+  MiddlewareEvent,
+  MiddlewareHandler,
+  MiddlewareSetState,
+  MiddlewareStateUpdater,
+  MiddlewarePrevItem,
 } from './types'
