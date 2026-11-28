@@ -1,10 +1,10 @@
 # @med1802/scoped-observer
 
-Lightweight channel/topic event observer built on native `EventTarget`. Zero dependencies.
+Channel/topic event bus on native `EventTarget`. Zero dependencies.
 
-Define channels and topics once, then `dispatch` / `subscribe` by `channel` + `topic` + `type`. Supports history replay, per-topic `beforeDispatch`, middleware (`setState` / `skip` / `break`), and `destroy()`.
+Declare a fixed **channel → topic** tree once, then communicate with `dispatch` / `subscribe` using `channel` + `topic` + `type`. Useful for cross-module messaging, late subscribers, gated events, and lightweight middleware — without pulling in a full state library.
 
-**Current version: 3.x** — breaking rewrite. See [Migrating from 2.x](#migrating-from-2x).
+**3.x** is a breaking rewrite. See [Migrating from 2.x](#migrating-from-2x).
 
 ## Install
 
@@ -15,97 +15,195 @@ npm i @med1802/scoped-observer
 ## Mental model
 
 ```
-channel: rts
-├── topic: dnevnik
-│   └── type: update   → key "dnevnik:update"
-└── topic: sport
-    └── type: score    → key "sport:score"
+channel: app
+├── topic: auth
+│   ├── type: login      → key "auth:login"
+│   └── type: logout     → key "auth:logout"
+└── topic: cart
+    ├── type: updated    → key "cart:updated"
+    └── type: cleared    → key "cart:cleared"
 ```
 
-- One `EventTarget` per **channel**
-- Event keys are `topic:type`
-- History is stored **per key** (not shared across types on a topic)
-- Events do **not** bubble across topics/channels
-- The channel/topic tree is fixed at `createObserver(...)` time
+| Concept | Role |
+|---|---|
+| **channel** | Isolation boundary. One `EventTarget` per channel. |
+| **topic** | Named area inside a channel (`auth`, `cart`, …). Holds history + middleware per type. |
+| **type** | Concrete event name on a topic (`login`, `updated`, …). |
+| **key** | Internal `topic:type` string used for listeners and history. |
 
-## Quick start
+Important rules:
+
+- History is stored **per key** — `cart:updated` and `cart:cleared` do not share a stack.
+- Events do **not** bubble across topics or channels.
+- The tree is fixed at `createObserver(...)` time. Unknown paths hit `fallback`.
+
+## Define the tree
 
 ```ts
 import { createObserver } from '@med1802/scoped-observer'
 
 const observer = createObserver(({ channel, fallback }) => {
+  // Called when dispatch / subscribe / middleware target an unknown path
   fallback(({ channel, topic, type, action }) => {
     console.error(`[observer] unknown ${action}`, { channel, topic, type })
   })
 
-  channel('rts', ({ topic }) => {
-    topic('dnevnik')
-    topic('sport', { historyStack: 5 })
+  channel('app', ({ topic }) => {
+    topic('auth', {
+      beforeDispatch: ({ payload, preventDefault }) => {
+        // Block empty login attempts before they hit history / subscribers
+        if (!payload?.userId) preventDefault()
+      },
+    })
+
+    topic('cart', {
+      historyStack: 20, // keep last 20 events per type key (default: 10)
+    })
+  })
+
+  channel('analytics', ({ topic }) => {
+    topic('page')
   })
 })
+```
 
-observer.subscribe({
-  channel: 'rts',
-  topic: 'sport',
-  type: 'score',
-  history: 1,
-  callback: ({ payload, src, slot }) => {
-    console.log(payload, src, slot)
+Duplicate channel or topic names log `console.error` and are ignored.
+
+## Dispatch & subscribe
+
+```ts
+const unsubscribe = observer.subscribe({
+  channel: 'app',
+  topic: 'cart',
+  type: 'updated',
+  callback: ({ payload, src }) => {
+    console.log('cart changed', payload, 'from', src)
   },
 })
 
 observer.dispatch({
-  channel: 'rts',
-  topic: 'sport',
-  type: 'score',
-  payload: { home: 1, away: 0 },
-  src: 'ScoreBoard',
+  channel: 'app',
+  topic: 'cart',
+  type: 'updated',
+  payload: { itemCount: 3, total: 42.5 },
+  src: 'CartService', // optional — useful for tracing
 })
 
-observer.destroy()
+unsubscribe()
 ```
 
-## API
-
-### `createObserver(init)`
-
-`init` receives:
-
-| Method | Description |
-|---|---|
-| `channel(name, define)` | Register a channel; `define` registers topics |
-| `fallback(handler)` | Called when `dispatch` / `subscribe` / `middleware` hit an unknown channel/topic |
-
-Duplicate channel/topic names log `console.error` and are ignored.
-
-### `topic(name, config?)`
-
-| Config | Description |
-|---|---|
-| `historyStack` | Max stored events **per type key** (default `10`) |
-| `beforeDispatch` | Gate with `preventDefault()` before middleware / store / emit |
-
-### `observer.dispatch({ channel, topic, type, payload, src? })`
+Dispatch flow:
 
 1. Resolve topic (missing → `fallback`)
-2. Run topic `beforeDispatch` (may prevent)
-3. Run middleware chain (may `break` delivery)
-4. Push to per-key history (trimmed by `historyStack`)
+2. Run topic `beforeDispatch` (may `preventDefault`)
+3. Run middleware chain (may `break`)
+4. Push to per-key history
 5. Emit to live subscribers
 
-### `observer.subscribe({ channel, topic, type, callback, history? })`
+## History & late subscribers
+
+Use `history` when a subscriber mounts after events already fired (e.g. a panel that opens later).
+
+```ts
+// Earlier somewhere:
+observer.dispatch({
+  channel: 'app',
+  topic: 'auth',
+  type: 'login',
+  payload: { userId: 'u_42', role: 'admin' },
+  src: 'AuthService',
+})
+
+// Later — replay the last event, then keep listening live
+observer.subscribe({
+  channel: 'app',
+  topic: 'auth',
+  type: 'login',
+  history: 1,
+  callback: ({ payload }) => {
+    // First call: replayed login
+    // Later calls: live logins
+    setCurrentUser(payload)
+  },
+})
+```
 
 | `history` | Behavior |
 |---|---|
 | omitted / `0` | live only |
 | `number` | replay last N stored events for that key, then listen |
 
-Returns unsubscribe.  
-`slot` is **live-only** (middleware scratchpad). History replay omits `slot`.
+`slot` (middleware scratchpad) is **live-only**. History replay callbacks do not include `slot`.
 
-### `observer.middleware({ channel, topic, type, handler })`
+## Gate events with `beforeDispatch`
 
-Runs before history store / emit.
+```ts
+topic('auth', {
+  beforeDispatch: ({ key, payload, src, preventDefault }) => {
+    if (key === 'auth:logout' && src === 'SessionTimeout') {
+      // allow
+      return
+    }
+    if (!payload?.userId) {
+      preventDefault() // stops middleware, history, and emit
+    }
+  },
+})
+```
+
+## Middleware
+
+Middleware runs **before** history store and emit. Use it for validation, enrichment via `slot`, or short-circuiting delivery.
+
+```ts
+observer.middleware({
+  channel: 'app',
+  topic: 'cart',
+  type: 'updated',
+  handler: ({ setState, skip, break: breakChain, prev }) => {
+    // Enrich the live slot (subscribers see it as `slot` on live events)
+    setState((prev) => ({
+      ...(typeof prev === 'object' && prev ? prev : {}),
+      validatedAt: Date.now(),
+    }))
+
+    if (prev?.isSkipped) {
+      // previous mid opted out — decide what to do
+    }
+  },
+})
+
+observer.middleware({
+  channel: 'app',
+  topic: 'cart',
+  type: 'updated',
+  handler: ({ setState, skip, break: breakChain }) => {
+    // Example: drop spammy updates
+    if (isRateLimited()) {
+      breakChain() // stop remaining mids + cancel delivery
+      return
+    }
+
+    // Example: mark this mid as skipped (blocks further setState from *this* mid)
+    if (!shouldEnrich()) {
+      skip()
+      return
+    }
+
+    setState((prev) => ({ ...(prev as object), enriched: true }))
+  },
+})
+
+observer.subscribe({
+  channel: 'app',
+  topic: 'cart',
+  type: 'updated',
+  callback: ({ payload, slot }) => {
+    // `slot` present only on live dispatch (after middleware)
+    console.log(payload, slot)
+  },
+})
+```
 
 | Handler API | Description |
 |---|---|
@@ -114,10 +212,62 @@ Runs before history store / emit.
 | `break()` | Stop remaining mids and cancel delivery |
 | `prev?.isSkipped` | Whether the previous mid called `skip()` |
 
-### `observer.destroy()`
+## Multiple channels
 
-Unsubscribes listeners, clears middleware/history, deletes channels. Idempotent.  
-Later `dispatch` / `subscribe` / `middleware` throw: `Observer has been destroyed`.
+Channels are fully isolated. Same topic/type names in different channels never collide.
+
+```ts
+channel('app', ({ topic }) => {
+  topic('notifications')
+})
+
+channel('admin', ({ topic }) => {
+  topic('notifications') // separate EventTarget + history
+})
+
+observer.dispatch({
+  channel: 'admin',
+  topic: 'notifications',
+  type: 'created',
+  payload: { id: 'n_1', severity: 'high' },
+})
+// app.notifications subscribers are not notified
+```
+
+## Cleanup with `destroy`
+
+```ts
+observer.destroy()
+// Idempotent. Clears listeners, middleware, history, and channels.
+
+observer.dispatch({ channel: 'app', topic: 'cart', type: 'updated', payload: {} })
+// throws: Observer has been destroyed
+```
+
+## API reference
+
+### `createObserver(init)`
+
+| Method | Description |
+|---|---|
+| `channel(name, define)` | Register a channel; `define` registers its topics |
+| `fallback(handler)` | Unknown channel/topic for `dispatch` / `subscribe` / `middleware` |
+
+### `topic(name, config?)`
+
+| Config | Default | Description |
+|---|---|---|
+| `historyStack` | `10` | Max stored events **per type key** |
+| `beforeDispatch` | — | Gate with `preventDefault()` |
+
+### Client methods
+
+| Method | Returns |
+|---|---|
+| `dispatch({ channel, topic, type, payload, src? })` | `void` |
+| `subscribe({ channel, topic, type, callback, history? })` | `unsubscribe` |
+| `middleware({ channel, topic, type, handler })` | `unsubscribe` |
+| `destroy()` | `void` |
 
 ## Migrating from 2.x
 
