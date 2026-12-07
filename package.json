@@ -25,6 +25,8 @@
         "publish:med1802-filter-vue": "pnpm publish --filter @med1802/filter-vue --access public",
         "build:med1802-scroll-vue": "pnpm --filter @med1802/scroll-vue run build",
         "publish:med1802-scroll-vue": "pnpm publish --filter @med1802/scroll-vue --access public",
+        "build:med1802-query-params-vue": "pnpm --filter @med1802/query-params-vue run build",
+        "publish:med1802-query-params-vue": "pnpm publish --filter @med1802/query-params-vue --access public",
         "build:med1802-repository-manager": "pnpm --filter @med1802/repository-manager run build",
         "publish:med1802-repository-manager": "pnpm publish --filter @med1802/repository-manager --access public"
     }

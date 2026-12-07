@@ -1,0 +1,44 @@
+{
+  "name": "@med1802/query-params-vue",
+  "version": "0.1.0",
+  "description": "Headless Vue 3 URL query state: compose modules, sync them to the router query, scope by id and restore on back/forward",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "peerDependencies": {
+    "vue": "^3.0.0",
+    "vue-router": "^4.0.0 || ^5.0.0"
+  },
+  "dependencies": {
+    "qs": "^6.15.0"
+  },
+  "devDependencies": {
+    "@types/qs": "^6.15.1",
+    "vue": "^3.5.13",
+    "vue-router": "^5.1.0"
+  },
+  "keywords": [
+    "vue",
+    "vue-router",
+    "query",
+    "query-params",
+    "url-state",
+    "headless",
+    "composables"
+  ],
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/medanmilos1831/pnpm-monorepo-med1802-packages.git",
+    "directory": "med1802/query-params-vue"
+  },
+  "homepage": "https://github.com/medanmilos1831/pnpm-monorepo-med1802-packages/tree/main/med1802/query-params-vue#readme"
+}
