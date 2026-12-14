@@ -280,7 +280,7 @@ observer.dispatch({ channel: 'app', topic: 'cart', type: 'updated', payload: {} 
 | `replay` | `history` (number) |
 | — | middleware + `slot` |
 
-Vue bindings (`@med1802/scoped-observer-vue` 2.x) target this 3.x API. React bindings (`scoped-observer-react`) still target 2.x and need a separate update.
+Vue / React bindings (`@med1802/scoped-observer-vue` 2.x, `@med1802/scoped-observer-react` 2.x) target this 3.x API.
 
 ## License
 

@@ -1,5 +1,8 @@
 import {
   createObserver,
+  type DispatchParams,
+  type MiddlewareParams,
+  type Observer,
   type ObserverApi,
   type SubscribeParams,
 } from '@med1802/scoped-observer'
@@ -12,12 +15,10 @@ import {
   type ReactNode,
 } from 'react'
 
-type ObserverClient = ReturnType<typeof createObserver>
-
-const ObserverContext = createContext<ObserverClient | null>(null)
+const ObserverContext = createContext<Observer | null>(null)
 
 const OBSERVER_NOT_INSTALLED =
-  '[scoped-observer/react] Observer provider is not installed. Wrap the tree with createObserverReact(...) before using useSubscribe / useDispatch.'
+  '[scoped-observer/react] Observer provider is not installed. Wrap the tree with createObserverReact(...) before using useSubscribe / useDispatch / useMiddleware.'
 
 function createObserverReact(init: (api: ObserverApi) => void) {
   const observer = createObserver(init)
@@ -29,7 +30,7 @@ function createObserverReact(init: (api: ObserverApi) => void) {
   return ObserverProvider
 }
 
-function useObserver(): ObserverClient {
+function useObserver(): Observer {
   const observer = useContext(ObserverContext)
   if (!observer) {
     throw new Error(OBSERVER_NOT_INSTALLED)
@@ -39,26 +40,53 @@ function useObserver(): ObserverClient {
 
 function useSubscribe(params: SubscribeParams) {
   const observer = useObserver()
-  const { scope, type, replay, handler } = params
+  const { channel, topic, type, history, callback } = params
+  const callbackRef = useRef(callback)
+  callbackRef.current = callback
+
+  useEffect(() => {
+    const unsubscribe = observer.subscribe({
+      channel,
+      topic,
+      type,
+      history,
+      callback: (event) => callbackRef.current(event),
+    })
+    return () => {
+      unsubscribe()
+    }
+  }, [observer, channel, topic, type, history])
+}
+
+function useDispatch(): (params: DispatchParams) => void {
+  return useObserver().dispatch
+}
+
+function useMiddleware(params: MiddlewareParams) {
+  const observer = useObserver()
+  const { channel, topic, type, handler } = params
   const handlerRef = useRef(handler)
   handlerRef.current = handler
 
   useEffect(() => {
-    const unsubscribe = observer.subscribe({
-      scope,
+    const unsubscribe = observer.middleware({
+      channel,
+      topic,
       type,
-      replay,
       handler: (event) => handlerRef.current(event),
     })
     return () => {
       unsubscribe()
     }
-  }, [observer, scope, type, replay])
+  }, [observer, channel, topic, type])
 }
 
-function useDispatch() {
-  return useObserver().dispatch
+export {
+  createObserverReact,
+  useObserver,
+  useSubscribe,
+  useDispatch,
+  useMiddleware,
+  ObserverContext,
 }
-
-export { createObserverReact, useSubscribe, useDispatch, ObserverContext }
-export type { ObserverClient }
+export type { Observer as ObserverClient }
