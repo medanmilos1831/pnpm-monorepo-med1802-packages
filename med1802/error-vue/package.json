@@ -1,0 +1,37 @@
+{
+  "name": "@med1802/error-vue",
+  "version": "1.0.0",
+  "description": "Vue 3 plugin and composables for typed API / field error handling",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "peerDependencies": {
+    "vue": "^3.0.0"
+  },
+  "devDependencies": {
+    "vue": "^3.5.13"
+  },
+  "keywords": [
+    "vue",
+    "errors",
+    "validation",
+    "api",
+    "field-errors",
+    "headless"
+  ],
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/medanmilos1831/pnpm-monorepo-med1802-packages.git",
+    "directory": "med1802/error-vue"
+  },
+  "homepage": "https://github.com/medanmilos1831/pnpm-monorepo-med1802-packages/tree/main/med1802/error-vue#readme"
+}
