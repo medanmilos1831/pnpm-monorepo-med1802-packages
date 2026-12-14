@@ -23,6 +23,7 @@ function createTopic({ target, config }: CreateTopicOptions): Topic {
     events,
     historyStack,
     beforeDispatch,
+    hasSubscribers: sub.hasSubscribers,
     runMiddlewares: mid.run,
     resetMiddlewares: mid.reset,
   })

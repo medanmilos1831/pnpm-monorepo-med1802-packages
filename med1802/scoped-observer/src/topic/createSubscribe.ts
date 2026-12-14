@@ -16,7 +16,7 @@ function createSubscribe({
   events,
   getSlot,
 }: CreateSubscribeOptions) {
-  const subscribers: Unsubscribe[] = []
+  const subscribers: Record<string, Unsubscribe[]> = {}
 
   return {
     subscribe(params: TopicSubscribeParams): Unsubscribe {
@@ -49,19 +49,33 @@ function createSubscribe({
 
       const unsubscribe = () => {
         target.removeEventListener(params.key, handler)
-        const index = subscribers.indexOf(unsubscribe)
+        const list = subscribers[params.key]
+        if (!list) {
+          return
+        }
+        const index = list.indexOf(unsubscribe)
         if (index !== -1) {
-          subscribers.splice(index, 1)
+          list.splice(index, 1)
+        }
+        if (list.length === 0) {
+          delete subscribers[params.key]
         }
       }
 
-      subscribers.push(unsubscribe)
+      const list = subscribers[params.key] ?? (subscribers[params.key] = [])
+      list.push(unsubscribe)
       return unsubscribe
     },
 
+    hasSubscribers(key: string) {
+      return (subscribers[key]?.length ?? 0) > 0
+    },
+
     destroy() {
-      for (const unsubscribe of [...subscribers]) {
-        unsubscribe()
+      for (const list of Object.values(subscribers)) {
+        for (const unsubscribe of [...list]) {
+          unsubscribe()
+        }
       }
     },
   }

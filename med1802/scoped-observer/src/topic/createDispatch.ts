@@ -9,6 +9,7 @@ type CreateDispatchOptions = {
   events: EventsByKey
   historyStack: number
   beforeDispatch: BeforeDispatchHandler
+  hasSubscribers: (key: string) => boolean
   runMiddlewares: (key: string) => boolean
   resetMiddlewares: (key: string) => void
 }
@@ -18,6 +19,7 @@ function createDispatch({
   events,
   historyStack,
   beforeDispatch,
+  hasSubscribers,
   runMiddlewares,
   resetMiddlewares,
 }: CreateDispatchOptions) {
@@ -37,7 +39,8 @@ function createDispatch({
           return
         }
 
-        if (runMiddlewares(params.key)) {
+        // No live listeners → skip middleware (slot is live-only)
+        if (hasSubscribers(params.key) && runMiddlewares(params.key)) {
           return
         }
 
