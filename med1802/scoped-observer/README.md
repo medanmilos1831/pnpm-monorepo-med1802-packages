@@ -96,7 +96,7 @@ Dispatch flow:
 
 1. Resolve topic (missing → `fallback`)
 2. Run topic `beforeDispatch` (may `preventDefault`)
-3. Run middleware chain (may `break`)
+3. If there is at least one live subscriber for that key, run middleware chain (may `break`); otherwise skip middleware (`slot` is live-only)
 4. Push to per-key history
 5. Emit to live subscribers
 
@@ -153,7 +153,7 @@ topic('auth', {
 
 ## Middleware
 
-Middleware runs **before** history store and emit. Use it for validation, enrichment via `slot`, or short-circuiting delivery.
+Middleware runs **before** history store and emit, and only when the key has at least one live subscriber. Use it for validation, enrichment via `slot`, or short-circuiting delivery.
 
 ```ts
 observer.middleware({
