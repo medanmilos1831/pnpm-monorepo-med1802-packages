@@ -1,10 +1,5 @@
 import type { InjectionKey } from 'vue'
 
-enum ErrorSource {
-  SERVER = 'server',
-  CLIENT = 'client',
-}
-
 type ApiErrorItem = {
   type: string
   code: string
@@ -13,7 +8,6 @@ type ApiErrorItem = {
 }
 
 type ApiError = {
-  source?: ErrorSource
   status?: number
   errors: ApiErrorItem[]
   message?: string
@@ -68,7 +62,6 @@ export const ERROR_STRATEGY_PROVIDER_KEY: InjectionKey<ErrorStrategyContext> = S
   'ERROR_STRATEGY_PROVIDER_KEY',
 )
 
-export { ErrorSource }
 export type {
   ApiError,
   ApiErrorItem,

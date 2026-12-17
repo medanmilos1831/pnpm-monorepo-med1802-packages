@@ -1,89 +1,71 @@
 import { inject } from 'vue'
 import {
   ERROR_STRATEGY_PROVIDER_KEY,
-  ErrorSource,
   type ApiError,
+  type ApiErrorItem,
   type ServerErrorContext,
 } from '../plugin.types'
 import type { ClassifiedApiErrors } from './client.types'
 
 function errorHandler({ classifiedErrors }: { classifiedErrors: ClassifiedApiErrors }) {
-  const ERROR_STRATEGY = inject(ERROR_STRATEGY_PROVIDER_KEY)
+  const strategy = inject(ERROR_STRATEGY_PROVIDER_KEY)
+
+  const classify = (e: ApiErrorItem, message: () => string | undefined) => {
+    const field = e.context?.field
+
+    if (typeof field === 'string') {
+      classifiedErrors.fieldErrors[field] = {
+        code: e.code,
+        type: e.type,
+        field,
+        value: e.context?.value,
+        get message() {
+          return message()
+        },
+      }
+      return
+    }
+
+    classifiedErrors.nonField.value.push({
+      code: e.code,
+      type: e.type,
+      get message() {
+        return message() ?? ''
+      },
+    })
+  }
 
   return (error: ApiError, context?: ServerErrorContext) => {
     classifiedErrors.reset()
 
     const apiErrors = Array.isArray(error?.errors) ? error.errors : []
 
-    if (error.source === ErrorSource.CLIENT) {
-      apiErrors.forEach((e) => {
-        const fieldName = e.context?.field
-        // Form/schema messages are already localized — don't map through apiErrors.
-        if (typeof fieldName === 'string') {
-          classifiedErrors.fieldErrors[fieldName] = {
-            code: e.code,
-            type: e.type,
-            field: fieldName,
-            value: e.context?.value,
-            get message() {
-              return e.message
-            },
-          }
-          return
-        }
-
-        classifiedErrors.nonField.value.push({
-          code: e.code,
-          type: e.type,
-          get message() {
-            return e.message ?? ''
-          },
-        })
-      })
-      return
-    }
-
+    // ─────────────────────────────────────────────────────────────────────────
+    // CLIENT — no HTTP status → classify field / non-field errors
+    // ─────────────────────────────────────────────────────────────────────────
     if (error.status == null) {
-      ERROR_STRATEGY!.fallbackHandler()
+      apiErrors.forEach((e) => classify(e, () => e.message))
       return
     }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // SERVER — HTTP status present → resolve against strategy definitions
+    // ─────────────────────────────────────────────────────────────────────────
+    const definition = strategy?.definitions[error.status]
 
     apiErrors.forEach((e) => {
-      const statusDefinition = ERROR_STRATEGY?.definitions[error.status!]
-      const onHandlers = statusDefinition?.on[e.code] ?? []
-      const isExposed = statusDefinition?.expose.includes(e.code) ?? false
+      const onHandlers = definition?.on[e.code] ?? []
+      const exposed = definition?.expose.includes(e.code) ?? false
 
-      if (!onHandlers.length && !isExposed) {
-        ERROR_STRATEGY!.fallbackHandler()
+      if (!onHandlers.length && !exposed) {
+        strategy!.fallbackHandler()
         return
       }
 
-      onHandlers.forEach(({ handler }) => {
-        handler({ error: e, context })
-      })
+      onHandlers.forEach(({ handler }) => handler({ error: e, context }))
 
-      if (isExposed) {
-        const fieldName = e.context?.field
-        if (typeof fieldName === 'string') {
-          classifiedErrors.fieldErrors[fieldName] = {
-            code: e.code,
-            type: e.type,
-            field: fieldName,
-            value: e.context?.value,
-            get message() {
-              return ERROR_STRATEGY!.message(e)
-            },
-          }
-          return
-        }
-
-        classifiedErrors.nonField.value.push({
-          code: e.code,
-          type: e.type,
-          get message() {
-            return ERROR_STRATEGY!.message(e)
-          },
-        })
+      if (exposed) {
+        classify(e, () => strategy!.message(e))
       }
     })
   }
