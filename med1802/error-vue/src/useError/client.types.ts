@@ -18,11 +18,8 @@ type NonFieldErrorItem = {
 }
 
 type ClassifiedApiErrors = {
-  on: (() => void)[]
-  expose: {
-    fieldErrors: FieldErrors
-    nonField: Ref<NonFieldErrorItem[]>
-  }
+  fieldErrors: FieldErrors
+  nonField: Ref<NonFieldErrorItem[]>
   reset: () => void
 }
 
@@ -32,7 +29,7 @@ type FieldErrorProps = {
 }
 
 /**
- * Slot props exposed by {@link FieldError} default slot.
+ * Slot props exposed by {@link ErrorClient.Errors.Field} default slot.
  */
 type FieldErrorSlotProps = {
   /** Current error state for the bound field. */
@@ -48,7 +45,7 @@ type FieldErrorSlotProps = {
 }
 
 /**
- * Slot props exposed by {@link NonFieldError} default slot.
+ * Slot props exposed by {@link ErrorClient.Errors.NonField} default slot.
  */
 type NonFieldErrorSlotProps = {
   /** Current list of non-field (form-level) errors. */
@@ -60,20 +57,22 @@ type NonFieldErrorSlotProps = {
 }
 
 /**
- * Public API returned by {@link useError}. Provides handlers for server and client
- * validation errors, plus slot-based components for rendering field and non-field errors.
+ * Public API returned by {@link useError}. Provides a unified handler for API and
+ * client validation errors (both as {@link ApiError}), plus slot-based components
+ * for rendering field and non-field errors.
  */
 type ErrorClient = {
-  serverErrorHandler: (error: ApiError, context?: ServerErrorContext) => void
-  clientErrorHandler: (error: FieldErrors) => void
-  FieldError: new () => {
-    $slots: {
-      default: (props: FieldErrorSlotProps) => VNode[]
+  handler: (error: ApiError, context?: ServerErrorContext) => void
+  Errors: {
+    Field: new () => {
+      $slots: {
+        default: (props: FieldErrorSlotProps) => VNode[]
+      }
     }
-  }
-  NonFieldError: new () => {
-    $slots: {
-      default: (props: NonFieldErrorSlotProps) => VNode[]
+    NonField: new () => {
+      $slots: {
+        default: (props: NonFieldErrorSlotProps) => VNode[]
+      }
     }
   }
 }

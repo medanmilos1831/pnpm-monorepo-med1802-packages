@@ -1,5 +1,10 @@
 import type { InjectionKey } from 'vue'
 
+enum ErrorSource {
+  SERVER = 'server',
+  CLIENT = 'client',
+}
+
 type ApiErrorItem = {
   type: string
   code: string
@@ -8,7 +13,8 @@ type ApiErrorItem = {
 }
 
 type ApiError = {
-  status: number
+  source?: ErrorSource
+  status?: number
   errors: ApiErrorItem[]
   message?: string
 }
@@ -47,9 +53,13 @@ type ErrorConfig = {
 
 type ErrorDefinition = (config: ErrorConfig) => void
 
+type StatusErrorDefinition = {
+  on: Record<string, Array<{ handler: OnErrorHandler }>>
+  expose: string[]
+}
+
 type ErrorStrategyContext = {
-  expose: Record<number, Record<string, true>>
-  on: Record<number, Record<string, { handler: OnErrorHandler }>>
+  definitions: Record<number, StatusErrorDefinition>
   fallbackHandler: FallbackErrorHandler
   message: ErrorMessageHandler
 }
@@ -58,6 +68,7 @@ export const ERROR_STRATEGY_PROVIDER_KEY: InjectionKey<ErrorStrategyContext> = S
   'ERROR_STRATEGY_PROVIDER_KEY',
 )
 
+export { ErrorSource }
 export type {
   ApiError,
   ApiErrorItem,
@@ -68,4 +79,5 @@ export type {
   WhenApi,
   ErrorStrategyContext,
   ServerErrorContext,
+  StatusErrorDefinition,
 }

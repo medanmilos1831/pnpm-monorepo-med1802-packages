@@ -5,33 +5,37 @@ import {
   type ErrorStrategyContext,
   type ExposeErrorDefinition,
   type OnErrorDefinition,
-  type WhenApi,
 } from './plugin.types'
 
 function createError(definition: ErrorDefinition) {
   return {
     install: (app: App) => {
       const context: ErrorStrategyContext = {
-        expose: {},
-        on: {},
         fallbackHandler: () => {},
-        message: (error) => error.message ?? error.code,
+        message: (error) => error.message ?? 'Unknown error',
+        definitions: {},
       }
 
       definition({
         when(serverStatus, define) {
-          const api: WhenApi = {
-            expose({ code }: ExposeErrorDefinition) {
-              const errors = (context.expose[serverStatus] ??= {})
-              errors[code] = true
-            },
-            on({ code, handler }: OnErrorDefinition) {
-              const handlers = (context.on[serverStatus] ??= {})
-              handlers[code] = { handler }
-            },
+          if (!context.definitions[serverStatus]) {
+            context.definitions[serverStatus] = {
+              on: {},
+              expose: [],
+            }
           }
 
-          define(api)
+          define({
+            on({ code, handler }: OnErrorDefinition) {
+              const handlers = (context.definitions[serverStatus]!.on[code] ??= [])
+              handlers.push({ handler })
+            },
+            expose({ code }: ExposeErrorDefinition) {
+              const expose = context.definitions[serverStatus]!.expose
+              expose.push(code)
+              context.definitions[serverStatus]!.expose = [...new Set(expose)]
+            },
+          })
         },
         fallback(handler) {
           context.fallbackHandler = handler
@@ -40,7 +44,6 @@ function createError(definition: ErrorDefinition) {
           context.message = handler
         },
       })
-
       app.provide(ERROR_STRATEGY_PROVIDER_KEY, context)
     },
   }

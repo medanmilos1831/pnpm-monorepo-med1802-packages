@@ -1,33 +1,28 @@
 import { reactive, ref } from 'vue'
-import { FieldErrorComponent } from './components/FieldError/FieldError'
-import { NonFieldErrorComponent } from './components/NonFieldError/NonFieldError'
-import { clientErrorHandler } from './handlers/clientErrorHandler'
-import { serverErrorHandler } from './handlers/serverErrorHandler'
+import { FieldErrorComponent } from './components/FieldError'
+import { NonFieldErrorComponent } from './components/NonFieldError'
+import { errorHandler } from './errorHandler'
 import type { ClassifiedApiErrors, ErrorClient, FieldErrors, NonFieldErrorItem } from './client.types'
 
 function useError(): ErrorClient {
   const classifiedErrors: ClassifiedApiErrors = {
-    on: [],
-    expose: {
-      fieldErrors: reactive<FieldErrors>({}),
-      nonField: ref<NonFieldErrorItem[]>([]),
-    },
+    fieldErrors: reactive<FieldErrors>({}),
+    nonField: ref<NonFieldErrorItem[]>([]),
     reset() {
-      this.on = []
-      Object.keys(this.expose.fieldErrors).forEach((key) => {
-        delete this.expose.fieldErrors[key]
+      Object.keys(this.fieldErrors).forEach((key) => {
+        delete this.fieldErrors[key]
       })
-      this.expose.nonField.value = []
+      this.nonField.value = []
     },
   }
 
   return {
-    serverErrorHandler: serverErrorHandler({ classifiedErrors }),
-    clientErrorHandler: clientErrorHandler({ classifiedErrors }),
-    FieldError: FieldErrorComponent({ fieldErrors: classifiedErrors.expose.fieldErrors }),
-    NonFieldError: NonFieldErrorComponent({ nonFieldErrors: classifiedErrors.expose.nonField }),
+    handler: errorHandler({ classifiedErrors }),
+    Errors: {
+      Field: FieldErrorComponent({ fieldErrors: classifiedErrors.fieldErrors }),
+      NonField: NonFieldErrorComponent({ nonFieldErrors: classifiedErrors.nonField }),
+    },
   }
 }
 
 export { useError }
-
